@@ -1,39 +1,41 @@
+[English](./README.md) | [简体中文](./README_zh.md)
+
 # Agent Bluetooth
 
-Agent Bluetooth 是面向 A2A（Agent-to-Agent）跨网络发现与安全中继的服务。它通过出站 WebSocket 连接，将处于内网、NAT 或防火墙背后的 Agent 实例安全暴露为统一的 HTTP A2A 端点。
+Agent Bluetooth is a relay service for cross-network Agent-to-Agent (A2A) discovery and communication. It exposes Agent instances running behind NATs, firewalls, or in private networks as stable, accessible HTTP A2A endpoints via outbound WebSocket connections.
 
-本文档介绍如何部署启动该服务、创建 Provider 获取通信凭据，并将其配置到天枢（Tianshu）中使用。
-
----
-
-## 快速目录
-
-1. [启动服务](#1-启动服务)
-2. [调用 API 创建 Provider 并获取 Key](#2-调用-api-创建-provider-并获取-key)
-3. [将 Key 维护到天枢配置](#3-将-key-维护到天枢配置)
+This document walks you through starting the service, creating a Provider via the API to obtain communication credentials, and configuring them in Tianshu.
 
 ---
 
-## 1. 启动服务
+## Table of Contents
 
-### 1.1 环境要求
+1. [Starting the Service](#1-starting-the-service)
+2. [Creating a Provider via API and Obtaining a Key](#2-creating-a-provider-via-api-and-obtaining-a-key)
+3. [Configuring the Key in Tianshu](#3-configuring-the-key-in-tianshu)
+
+---
+
+## 1. Starting the Service
+
+### 1.1 Prerequisites
 - Node.js >= 20
 - npm / pnpm
 
-### 1.2 安装依赖与配置
+### 1.2 Installation & Configuration
 
-1. 克隆代码并安装依赖：
+1. Clone the repository and install dependencies:
    ```bash
    git clone https://github.com/tianshu-ai/agent-bluetooth.git
    cd agent-bluetooth
    npm install
    ```
 
-2. 准备配置文件 `config.json`（设置管理员密钥）：
+2. Create the configuration file `config.json` to define admin keys:
    ```bash
    cp config.json.sample config.json
    ```
-   编辑 `config.json`，设置你的 `adminKeys`（用于调用管理 API）：
+   Edit `config.json` to set your `adminKeys` (used for authenticating admin API calls):
    ```json
    {
      "adminKeys": [
@@ -42,36 +44,36 @@ Agent Bluetooth 是面向 A2A（Agent-to-Agent）跨网络发现与安全中继�
    }
    ```
 
-### 1.3 启动服务
+### 1.3 Running the Server
 
 ```bash
-# 编译 TypeScript
+# Build TypeScript
 npm run build
 
-# 启动服务（默认监听端口 3002）
+# Start the server (default port: 3002)
 npm start
 ```
 
-> **可选环境变量**：
-> - `PORT`：服务监听端口（默认 `3002`）
-> - `PUBLIC_URL`：对外公开访问地址（例如 `https://relay.yourdomain.com`，默认 `http://localhost:3002`）
-> - `DB_PATH`：SQLite 数据库持久化路径（默认 `./data/bluetooth.db`）
-> - `CONFIG_PATH`：配置文件路径（默认 `./config.json`）
+> **Optional Environment Variables**:
+> - `PORT`: Port to listen on (default: `3002`).
+> - `PUBLIC_URL`: Base public URL for external access (e.g., `https://relay.yourdomain.com`, default: `http://localhost:3002`).
+> - `DB_PATH`: SQLite database file path (default: `./data/bluetooth.db`).
+> - `CONFIG_PATH`: Path to configuration file (default: `./config.json`).
 >
-> 示例：
+> Example:
 > ```bash
 > PORT=3002 PUBLIC_URL=https://relay.yourdomain.com npm start
 > ```
 
 ---
 
-## 2. 调用 API 创建 Provider 并获取 Key
+## 2. Creating a Provider via API and Obtaining a Key
 
-服务启动后，通过管理员接口创建 Provider 凭据（Token）。
+Once the service is running, create a Provider via the admin API to generate a communication token.
 
-### 2.1 创建 Provider
+### 2.1 Create a Provider
 
-向 `/admin/providers` 发送 POST 请求：
+Send a `POST` request to `/admin/providers`:
 
 ```bash
 curl -X POST http://localhost:3002/admin/providers \
@@ -83,11 +85,11 @@ curl -X POST http://localhost:3002/admin/providers \
   }'
 ```
 
-**参数说明**：
-- `providerId`（必填）：Provider 的唯一英文标识，将作为接入该 Provider 的所有 Agent 的组织命名空间（`orgId`）。
-- `providerName`（可选）：易读的显示名称。
+**Parameters**:
+- `providerId` (required): Unique identifier for the provider. This acts as the organization namespace (`orgId`) for all agents connected under this provider.
+- `providerName` (optional): Human-readable display name.
 
-**返回示例**：
+**Response Example**:
 ```json
 {
   "ok": true,
@@ -101,30 +103,30 @@ curl -X POST http://localhost:3002/admin/providers \
 }
 ```
 
-> ⚠️ **注意**：
-> 返回的 `token`（形如 `bt_...`）**仅在创建时明文返回一次**，数据库只存储其 SHA-256 哈希。请妥善保存该 Token！
+> ⚠️ **Important**:
+> The `token` (starting with `bt_...`) is **only returned once in plaintext upon creation**. The database stores only its SHA-256 hash. Please save and store this token securely!
 
-### 2.2 辅助管理接口
+### 2.2 Provider Management Endpoints
 
-- **查询已创建的 Provider 列表**：
+- **List existing Providers**:
   ```bash
   curl -H "Authorization: Bearer your-secret-admin-key" http://localhost:3002/admin/providers
   ```
 
-- **删除 Provider**：
+- **Delete a Provider**:
   ```bash
   curl -X DELETE -H "Authorization: Bearer your-secret-admin-key" http://localhost:3002/admin/providers/my-team
   ```
 
 ---
 
-## 3. 将 Key 维护到天枢配置
+## 3. Configuring the Key in Tianshu
 
-获取到 Provider 的 `token` 后，将其配置到天枢（Tianshu）中，使天枢能够自动通过该中继服务连接并暴露 Agent。
+Once you have the Provider `token`, add it to your Tianshu system configuration so that Tianshu can connect to the relay service and expose its agents.
 
-### 3.1 修改天枢配置文件
+### 3.1 Edit Tianshu Configuration
 
-打开天枢配置文件 `~/.tianshu/config.json`，在根对象中添加或修改 `agentBluetooth` 配置项：
+Open `~/.tianshu/config.json` and add or update the `agentBluetooth` section:
 
 ```json
 {
@@ -135,18 +137,18 @@ curl -X POST http://localhost:3002/admin/providers \
 }
 ```
 
-**字段说明**：
-- `url`：Agent Bluetooth 服务的 WebSocket 连接地址。
-  - 本地测试：`ws://localhost:3002`
-  - 生产公网：`wss://relay.yourdomain.com`
-- `apiKey`：第 2 步中创建 Provider 时生成的 `token`（即 `bt_...` 开头的密钥）。
+**Field Descriptions**:
+- `url`: The WebSocket URL of the Agent Bluetooth server.
+  - Local development: `ws://localhost:3002`
+  - Production: `wss://relay.yourdomain.com`
+- `apiKey`: The Provider `token` generated in Step 2 (starts with `bt_...`).
 
-### 3.2 重启天枢生效
+### 3.2 Restart Tianshu
 
-保存配置文件后，重启天枢服务即可自动完成与中继服务的注册连接。连接建立后，天枢中的 Agent 即可在不需要公网 IP 的情况下，通过 Agent Bluetooth 提供的稳定公网端点进行相互发现和 A2A 调用。
+Save the configuration and restart the Tianshu service. Upon startup, Tianshu will automatically register and maintain a persistent connection with the Agent Bluetooth relay. Agents registered in Tianshu will then be discoverable and callable via stable public endpoints without requiring a public IP address.
 
 ---
 
-## 许可证
+## License
 
 [Apache-2.0](./LICENSE)
